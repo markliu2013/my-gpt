@@ -1,0 +1,3 @@
+checkpoints/
+data/train_10x.txt
+__pycache__/

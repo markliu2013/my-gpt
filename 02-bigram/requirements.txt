@@ -1,0 +1,5 @@
+# 阶段一（字符级 Bigram）只依赖 PyTorch
+# CPU 版安装命令（Windows / 无 GPU）：
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+# GPU 版请到 https://pytorch.org/get-started/locally/ 选择对应命令
+torch>=2.0
