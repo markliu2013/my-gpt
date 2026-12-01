@@ -1,0 +1,7 @@
+# 阶段二只需要 PyTorch，其它都用标准库
+# 已安装则可跳过：pip install -r requirements.txt
+torch>=2.0
+
+# 只有 prepare_xiyouji.py 需要（繁体 -> 简体）。
+# 只做语料预处理，训练和生成都不依赖它，不装也能跑模型。
+zhconv>=1.4

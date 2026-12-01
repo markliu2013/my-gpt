@@ -1,0 +1,7 @@
+checkpoints/
+__pycache__/
+*.pyc
+
+# 原始下载文件（2.1 MB，可由 prepare_xiyouji.py --download 重新生成）
+# 处理好的 data/xiyouji_*.txt 是提交的，保证离线就能跑实验
+data/_source/
