@@ -893,34 +893,35 @@ pip install torch
 - [x] 阶段二完成：`03-char-gpt/` 字符级 GPT（字符级 Tokenizer、Token/Position Embedding、因果多头自注意力、Transformer Block、训练循环、temperature / top-k / top-p 生成、4 组对照实验）。
 - [x] 完成"背书检测"：`03-char-gpt/probe.py`，用 8 字片段命中率 + 接缝是否在原文中，区分"检索"和"逐字预测"。
 - [x] 完成《西游记》语料规模实验：`03-char-gpt/prepare_xiyouji.py` + `corpus_scale.py`，1 KB / 10 KB / 100 KB / 72 万字四档 + 100 KB×6000 步控制组，结论见 `README.md` §10。
+- [x] 阶段三完成：`04-attention/` 手算 Self-Attention（`attention_by_hand.py`，4 字 4 维，与 `CausalSelfAttention` 对拍误差 0）。
+- [x] 打开真实模型的 16 个注意力头：`04-attention/inspect_heads.py`（统计表 + ASCII 热力图 + 逐行 argmax）。
+- [x] 删头实验：`04-attention/head_ablation.py`，证明"注意力集中 ≠ 重要"（最专注的头排 11/16）。
 
 ### 尚未完成
 
-- [ ] 逐数值手算 Self-Attention（Q / K / V、注意力矩阵、输出）。
-- [ ] 观察多层注意力权重，理解每个头分别学到了什么。
 - [ ] 实现 BPE Tokenizer。
+- [ ] 理解 KV cache / 推理优化。
 - [ ] 预训练 → SFT → 对齐的完整理解。
 
 ---
 
 ## 9. 当前下一步任务
 
-### 当前任务：把 Self-Attention 拆开算一遍
+### 当前任务：从 Attention 走向推理与分词
 
-阶段二的模型已经能训练、能生成（`03-char-gpt/`）。下一步不加参数，
-而是回到 `03-char-gpt/model.py` 里的 `CausalSelfAttention`，用一组具体的小数字手算：
+阶段三（`04-attention/`）已经把注意力的每个数字算完，也看清了 16 个头的行为：
 
-- 取 4 个字符、2 维向量的一小段输入；
-- 手算 Q、K、V（矩阵乘法）；
-- 手算 QKᵀ（点积 = 相关性）；
-- 手算缩放与因果掩码；
-- 手算 softmax 权重；
-- 手算加权求和得到的输出。
+- 手算与模型对拍误差 `0`；
+- L3H2 是"锚点头"（冒号出现在哪就盯哪），但删掉它 loss 只涨 0.0069；
+- 最重要的头是第一层的 L0H2（"看前一个字"，+0.0562）；
+- 每层平均熵 0.891 → 0.819 → 0.772 → 0.607，越深越挑剔。
 
-学习目标：把第一阶段学过的向量点积、矩阵乘法、softmax 真正用到模型里，
-而不是"知道公式，但不知道数字怎么流动"。
+下一步两个方向，二选一（建议先做 1）：
 
-下一步将新增 `03-char-gpt/attention_step_by_step.py`，逐步打印每一个中间矩阵。
+1. **KV cache**：`generate()` 现在每个字符重跑整段前向。把每层的 K、V 缓存下来，
+   生成 100 个字从 100 次前向变成 1 次前向 + 100 次增量计算，实测加速比。
+2. **BPE Tokenizer**：把词表从 4,413 个字符压到几千个子词，重跑语料规模实验，
+   看"背书临界点"会不会移动。
 
 ---
 
@@ -1095,7 +1096,8 @@ GPU: None
 环境搭建、PyTorch 基础、Bigram 语言模型（阶段一）、字符级 GPT（阶段二）均已完成。
 `03-char-gpt/` 可以完整训练一个 4 层、约 84 万参数的 Transformer，并在 CPU 上生成文本。
 已经用《西游记》72 万字验证了"记忆 → 学规律"的临界点（参数/字符比 948:1 时完整复述，
-2.7:1 时不再复述、开始自己造句）。当前进入"深入 GPT 内部"阶段：拆解并手算 Self-Attention。
+2.7:1 时不再复述、开始自己造句）。阶段三已把 Self-Attention 手算完、把 16 个头打开，
+当前进入"推理优化与分词"阶段。
 
 当前进度：
 
@@ -1110,7 +1112,11 @@ PyTorch 与数学基础        ██████████ 100%
 
 语料规模 / 记忆机制实验   ██████████ 100%
 
-Attention 逐数值理解      ██░░░░░░░░  20%（能写能跑，尚未手算验证）
+Attention 逐数值理解      ██████████ 100%（手算对拍误差 0，16 个头已分析）
+
+注意力头的重要性实验      ██████████ 100%（删头测 loss，误差量级 1e-2）
+
+KV cache / 推理优化       ░░░░░░░░░░   0%
 
 BPE Tokenizer            ░░░░░░░░░░   0%
 
@@ -1119,7 +1125,7 @@ BPE Tokenizer            ░░░░░░░░░░   0%
 
 当前唯一下一步：
 
-**手算一遍 `03-char-gpt/model.py` 里的 CausalSelfAttention。**
+**给 `generate()` 加 KV cache，实测生成 100 个字的加速比。**
 
 ---
 
@@ -1131,7 +1137,7 @@ BPE Tokenizer            ░░░░░░░░░░   0%
 2. 不要重新规划整个学习路线，除非发现确实存在明显问题。
 3. 不要重复已经完成的环境安装步骤。
 4. 从“当前下一步任务”继续推进。
-5. 当前下一步是"拆解 Self-Attention"（`03-char-gpt/attention_step_by_step.py`）；PyTorch 基础、Bigram（`02-bigram/`）、字符级 GPT（`03-char-gpt/`）均已完成，不要重复。
+5. 当前下一步是"给 generate() 加 KV cache"；PyTorch 基础、Bigram（`02-bigram/`）、字符级 GPT（`03-char-gpt/`）、Attention 手算与头分析（`04-attention/`）均已完成，不要重复。
 6. 用户是通过逐步学习的方式掌握 AI/ML，部分数学概念需要使用简单实例反复解释。
 7. 每次讲解应当由浅入深，配合实际代码、运行结果和原理解释。
 8. 以中文进行教学。
