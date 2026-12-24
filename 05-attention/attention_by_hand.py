@@ -7,7 +7,7 @@ r"""
     把 Q、K、V、QKᵀ、缩放、掩码、softmax、加权求和
     逐步算出来，打印成矩阵。
 
-最后一步会把它和 `03-char-gpt/model.py` 里的 CausalSelfAttention 对拍：
+最后一步会把它和 `04-char-gpt/model.py` 里的 CausalSelfAttention 对拍：
 如果手算结果和模型跑出来的输出一致（误差 < 1e-9），说明我们真的把它拆开了。
 
 运行：
@@ -19,13 +19,13 @@ import unicodedata
 
 import torch
 
-# 把 03-char-gpt 里的真实模块借过来做对拍。
+# 把 04-char-gpt 里的真实模块借过来做对拍。
 # 这一步很重要：不是"我另写一个 attention 演一遍"，
 # 而是"我手算的结果，喂给真正的模型代码，输出一模一样"。
 import sys
 import os
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "03-char-gpt"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "04-char-gpt"))
 from model import CausalSelfAttention  # noqa: E402
 
 
@@ -323,7 +323,7 @@ softmax 就是三步：取指数 → 求和 → 每个除以总和。
 # =========================================================
 
 def part_b_verify(hand_output: torch.Tensor):
-    section("B", "对拍：手算结果 vs 03-char-gpt/model.py 的真实模块")
+    section("B", "对拍：手算结果 vs 04-char-gpt/model.py 的真实模块")
 
     attn = CausalSelfAttention(n_embd=C, n_head=1, block_size=T, dropout=0.0).double()
 
@@ -487,7 +487,7 @@ if __name__ == "__main__":
 ║  阶段三 · 第一课：Self-Attention 逐数字手算                              ║
 ║                                                                          ║
 ║  4 个字符「我爱学习」，每个 4 维，1 个注意力头。                         ║
-║  全程只用加减乘除和 exp，最后和 03-char-gpt/model.py 对拍。              ║
+║  全程只用加减乘除和 exp，最后和 04-char-gpt/model.py 对拍。              ║
 ╚══════════════════════════════════════════════════════════════════════════╝""")
 
     hand = part_a_single_head()

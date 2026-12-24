@@ -1,0 +1,4 @@
+激活后再运行
+.venv\Scripts\activate.bat
+python --version
+

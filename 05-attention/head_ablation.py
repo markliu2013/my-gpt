@@ -26,7 +26,7 @@ import torch
 import torch.nn.functional as F
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.join(HERE, "..", "03-char-gpt")
+ROOT = os.path.join(HERE, "..", "04-char-gpt")
 sys.path.insert(0, ROOT)
 
 from model import GPT                  # noqa: E402

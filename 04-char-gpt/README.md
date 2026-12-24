@@ -19,7 +19,7 @@
 ## 1. 目录结构
 
 ```
-03-char-gpt/
+04-char-gpt/
 ├── data/
 │   ├── dataset.txt          教学语料（约 1.0K 字符）：重复句式，先把流程跑通
 │   ├── dataset_long.txt     更自然的语料（约 2.2K 字符）：给数据量实验做对照
@@ -51,7 +51,7 @@
 
 ## 2. 快速开始
 
-在 `03-char-gpt` 目录下（也就是 `cd E:\Work\my-gpt\03-char-gpt`）：
+在 `04-char-gpt` 目录下（也就是 `cd E:\Work\my-gpt\04-char-gpt`）：
 
 ```bash
 # 0) 依赖（已装过可跳过）
@@ -693,9 +693,9 @@ ChatGPT 只是把这个循环放大了一百万倍，再加上了对齐训练。
 
 ## 13. 下一步
 
-1. ~~把 `model.py` 里的 `CausalSelfAttention` 拆开手算~~ —— 已完成，见 `04-attention/`：
+1. ~~把 `model.py` 里的 `CausalSelfAttention` 拆开手算~~ —— 已完成，见 `05-attention/`：
    `attention_by_hand.py` 手算 4 个字、4 维，与模型输出对拍误差 `0`。
-2. ~~每层注意力权重可视化~~ —— 已完成，见 `04-attention/inspect_heads.py`：
+2. ~~每层注意力权重可视化~~ —— 已完成，见 `05-attention/inspect_heads.py`：
    16 个头全部画出热力图，并统计"盯自己 / 看前一字 / 盯句首 / 锁定一列"。
 3. 继续放大语料（几 MB，多本书混在一起），看「逐字复述」是不是稳定停在 0 附近，
    以及 `Train − Val` 会不会进一步缩小 —— §10 已经跑到 72 万字，临界点在 10~100 KB 之间。

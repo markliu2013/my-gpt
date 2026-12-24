@@ -117,7 +117,7 @@ MLP 负责"在单个位置内部做非线性变换"。
 ### 1.4 对拍：手算 vs 真实模块
 
 最后一步不是"我觉得对了"，而是把 `W_Q / W_K / W_V` 塞进
-`03-char-gpt/model.py` 的 `CausalSelfAttention.qkv`，再把 `X` 喂进去：
+`04-char-gpt/model.py` 的 `CausalSelfAttention.qkv`，再把 `X` 喂进去：
 
 ```
 手算 O      最后一行 = [2.082979, 1.378446, 1.18677, 0.782608]
@@ -325,7 +325,7 @@ L0 整层一起删                +0.1665
 ## 5. 怎么自己跑
 
 ```bash
-cd E:\Work\my-gpt\04-attention
+cd E:\Work\my-gpt\05-attention
 
 # 1) 手算 + 对拍 + 多头（约 2 秒）
 ..\.venv\Scripts\python.exe attention_by_hand.py

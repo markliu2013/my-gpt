@@ -17,7 +17,7 @@
 ## 1. 目录结构
 
 ```
-02-bigram/
+03-bigram/
 ├── data/
 │   └── train.txt          训练语料（34 句中文，490 字，140 个不同字符）
 ├── model.py               模型结构：Embedding + Linear + generate
@@ -35,7 +35,7 @@
 ## 2. 运行
 
 ```bash
-# 在 02-bigram 目录下
+# 在 03-bigram 目录下
 python train.py
 python generate.py --prompt 今天
 ```

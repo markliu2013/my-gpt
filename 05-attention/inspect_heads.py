@@ -7,7 +7,7 @@ r"""
     训练完之后，这 4 层 × 4 头 = 16 个注意力矩阵，究竟长什么样？
 
 做法：
-    1. 加载《西游记》全本训出来的 checkpoint（03-char-gpt/checkpoints/scale/full/gpt.pt）
+    1. 加载《西游记》全本训出来的 checkpoint（04-char-gpt/checkpoints/scale/full/gpt.pt）
     2. 把一句话编码成字符 ID，跑一遍前向
     3. **在中途把每一层的注意力矩阵截下来**（不修改 model.py，只在外面复刻一次 forward）
     4. 打印统计 + ASCII 热力图
@@ -30,13 +30,13 @@ import torch
 import torch.nn.functional as F
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "03-char-gpt"))
+sys.path.insert(0, os.path.join(HERE, "..", "04-char-gpt"))
 
 from model import GPT                      # noqa: E402
 from tokenizer import CharTokenizer        # noqa: E402
 
 
-DEFAULT_MODEL = os.path.join(HERE, "..", "03-char-gpt", "checkpoints", "scale", "full", "gpt.pt")
+DEFAULT_MODEL = os.path.join(HERE, "..", "04-char-gpt", "checkpoints", "scale", "full", "gpt.pt")
 DEFAULT_TEXT = "行者道：“师父放心。”"
 
 LEVELS = ".·:-=+*#%@"
@@ -300,7 +300,7 @@ def main():
     args = ap.parse_args()
 
     if not os.path.exists(args.model):
-        raise SystemExit(f"找不到 {args.model}\n先跑 03-char-gpt/corpus_scale.py 训练出全本模型。")
+        raise SystemExit(f"找不到 {args.model}\n先跑 04-char-gpt/corpus_scale.py 训练出全本模型。")
 
     ckpt = torch.load(args.model, map_location="cpu", weights_only=True)
     model = GPT(**ckpt["model_config"])

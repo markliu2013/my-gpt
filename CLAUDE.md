@@ -177,9 +177,12 @@ E:\Work\my-gpt
 实际已创建的目录（与上面的规划不完全一致，以实际为准）：
 
 ```text
-01-basics/       PyTorch 基础实验（Tensor、点积、矩阵乘法）
-02-bigram/       阶段一：字符级 Bigram 神经语言模型
-03-char-gpt/     阶段二：字符级 GPT（Transformer）
+01-basics/       PyTorch 基础实验（Tensor、点积、矩阵乘法、线性回归、逻辑回归、感知器）
+02-mnist/       手写数字识别（MNIST）实验
+03-bigram/       阶段一：字符级 Bigram 神经语言模型
+04-char-gpt/     阶段二：字符级 GPT（Transformer）
+05-attention/    Attention 手算与注意力头分析
+06-kv-cache/     KV cache / 推理优化
 ```
 
 ---
@@ -889,13 +892,13 @@ pip install torch
 - [x] 完成 Tensor 基础与形状实验：`01-basics/01_tensor.py`（标量/向量/矩阵、shape、ndim、dtype、逐元素运算）。
 - [x] 完成向量点积实验：`01-basics/02_dot_product.py`（手动点积、`torch.dot`、方向关系）。
 - [x] 完成矩阵乘法实验：`01-basics/03_matrix_multiply.py`。
-- [x] 阶段一完成：`02-bigram/` 字符级 Bigram 神经语言模型（词表、编码、batch、训练、生成、5 组对照实验）。
-- [x] 阶段二完成：`03-char-gpt/` 字符级 GPT（字符级 Tokenizer、Token/Position Embedding、因果多头自注意力、Transformer Block、训练循环、temperature / top-k / top-p 生成、4 组对照实验）。
-- [x] 完成"背书检测"：`03-char-gpt/probe.py`，用 8 字片段命中率 + 接缝是否在原文中，区分"检索"和"逐字预测"。
-- [x] 完成《西游记》语料规模实验：`03-char-gpt/prepare_xiyouji.py` + `corpus_scale.py`，1 KB / 10 KB / 100 KB / 72 万字四档 + 100 KB×6000 步控制组，结论见 `README.md` §10。
-- [x] 阶段三完成：`04-attention/` 手算 Self-Attention（`attention_by_hand.py`，4 字 4 维，与 `CausalSelfAttention` 对拍误差 0）。
-- [x] 打开真实模型的 16 个注意力头：`04-attention/inspect_heads.py`（统计表 + ASCII 热力图 + 逐行 argmax）。
-- [x] 删头实验：`04-attention/head_ablation.py`，证明"注意力集中 ≠ 重要"（最专注的头排 11/16）。
+- [x] 阶段一完成：`03-bigram/` 字符级 Bigram 神经语言模型（词表、编码、batch、训练、生成、5 组对照实验）。
+- [x] 阶段二完成：`04-char-gpt/` 字符级 GPT（字符级 Tokenizer、Token/Position Embedding、因果多头自注意力、Transformer Block、训练循环、temperature / top-k / top-p 生成、4 组对照实验）。
+- [x] 完成"背书检测"：`04-char-gpt/probe.py`，用 8 字片段命中率 + 接缝是否在原文中，区分"检索"和"逐字预测"。
+- [x] 完成《西游记》语料规模实验：`04-char-gpt/prepare_xiyouji.py` + `corpus_scale.py`，1 KB / 10 KB / 100 KB / 72 万字四档 + 100 KB×6000 步控制组，结论见 `README.md` §10。
+- [x] 阶段三完成：`05-attention/` 手算 Self-Attention（`attention_by_hand.py`，4 字 4 维，与 `CausalSelfAttention` 对拍误差 0）。
+- [x] 打开真实模型的 16 个注意力头：`05-attention/inspect_heads.py`（统计表 + ASCII 热力图 + 逐行 argmax）。
+- [x] 删头实验：`05-attention/head_ablation.py`，证明"注意力集中 ≠ 重要"（最专注的头排 11/16）。
 
 ### 尚未完成
 
@@ -909,7 +912,7 @@ pip install torch
 
 ### 当前任务：从 Attention 走向推理与分词
 
-阶段三（`04-attention/`）已经把注意力的每个数字算完，也看清了 16 个头的行为：
+阶段三（`05-attention/`）已经把注意力的每个数字算完，也看清了 16 个头的行为：
 
 - 手算与模型对拍误差 `0`；
 - L3H2 是"锚点头"（冒号出现在哪就盯哪），但删掉它 loss 只涨 0.0069；
@@ -1094,7 +1097,7 @@ GPU: None
 ## 14. 当前状态总结
 
 环境搭建、PyTorch 基础、Bigram 语言模型（阶段一）、字符级 GPT（阶段二）均已完成。
-`03-char-gpt/` 可以完整训练一个 4 层、约 84 万参数的 Transformer，并在 CPU 上生成文本。
+`04-char-gpt/` 可以完整训练一个 4 层、约 84 万参数的 Transformer，并在 CPU 上生成文本。
 已经用《西游记》72 万字验证了"记忆 → 学规律"的临界点（参数/字符比 948:1 时完整复述，
 2.7:1 时不再复述、开始自己造句）。阶段三已把 Self-Attention 手算完、把 16 个头打开，
 当前进入"推理优化与分词"阶段。
@@ -1137,7 +1140,7 @@ BPE Tokenizer            ░░░░░░░░░░   0%
 2. 不要重新规划整个学习路线，除非发现确实存在明显问题。
 3. 不要重复已经完成的环境安装步骤。
 4. 从“当前下一步任务”继续推进。
-5. 当前下一步是"给 generate() 加 KV cache"；PyTorch 基础、Bigram（`02-bigram/`）、字符级 GPT（`03-char-gpt/`）、Attention 手算与头分析（`04-attention/`）均已完成，不要重复。
+5. 当前下一步是"给 generate() 加 KV cache"；PyTorch 基础、Bigram（`03-bigram/`）、字符级 GPT（`04-char-gpt/`）、Attention 手算与头分析（`05-attention/`）均已完成，不要重复。
 6. 用户是通过逐步学习的方式掌握 AI/ML，部分数学概念需要使用简单实例反复解释。
 7. 每次讲解应当由浅入深，配合实际代码、运行结果和原理解释。
 8. 以中文进行教学。
