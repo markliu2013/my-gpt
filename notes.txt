@@ -2,3 +2,6 @@
 .venv\Scripts\activate.bat
 python --version
 
+
+
+{% for message in messages %}{% if message['role'] == 'system' %}{{ 'Instruct: ' + message['content'] + '\n' }}{% elif message['role'] == 'user' %}{{ 'Human: ' + message['content'] + '\n' }}{% elif message['role'] == 'assistant' %}{{ 'AI: ' + message['content'] + '\n' }}{% endif %}{% endfor %}{% if add_generation_prompt %}{{ 'AI: ' }}{% endif %}

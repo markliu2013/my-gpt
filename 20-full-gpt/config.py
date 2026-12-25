@@ -1,5 +1,8 @@
 from dataclasses import asdict, dataclass
 
+# Public model / Hugging Face repo name used by the release files and GGUF metadata.
+MODEL_NAME = "moneynote-gpt"
+
 
 @dataclass
 class GPTConfig:

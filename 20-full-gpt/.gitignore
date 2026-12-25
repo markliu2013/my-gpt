@@ -5,3 +5,6 @@ checkpoint/*
 !checkpoint/.gitkeep
 export/*
 !export/.gitkeep
+release/*
+!release/.gitkeep
+upload_hf.log

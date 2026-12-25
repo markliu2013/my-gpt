@@ -1,4 +1,4 @@
-FROM ./export/tiny-gpt.gguf
+FROM ./release/gguf/moneynote-gpt-f16.gguf
 
 TEMPLATE """{{ .Prompt }}"""
 

@@ -1,22 +1,27 @@
-"""Export checkpoint/tiny-gpt.pt to a GGUF file (arch = gpt2) for Ollama.
+"""Export checkpoint/tiny-gpt.pt to an F16 GGUF file (arch = gpt2) for Ollama.
 
 The model is GPT-2 architecture by construction, so we write the GGUF directly
 using gguf-py with llama.cpp's GPT-2 tensor naming and metadata. No llama.cpp
 build or Hugging Face conversion script is needed.
+
+This module only writes the GGUF; `build_release.py` assembles the complete
+Hugging Face release directory (safetensors, tokenizer.json, both GGUFs, README).
+
+Usage:
+    ../.venv/Scripts/python export_gguf.py
+    ../.venv/Scripts/python export_gguf.py --out release/gguf/moneynote-gpt-f16.gguf
 """
 
 from __future__ import annotations
 
 import argparse
-import json
-import shutil
 from pathlib import Path
 
 import gguf
 import numpy as np
 import torch
 
-from config import GPTConfig
+from config import MODEL_NAME, GPTConfig
 from model import MiniGPT
 from tokenizer import EOS_ID, ByteTokenizer
 
@@ -30,19 +35,24 @@ def _add(writer: gguf.GGUFWriter, name: str, tensor: torch.Tensor, dtype) -> Non
     writer.add_tensor(name, np.ascontiguousarray(arr))
 
 
-def export_gguf(ckpt_path: str, out_path: str, out_dir: str) -> None:
+def load_checkpoint(ckpt_path: str | Path) -> tuple[GPTConfig, MiniGPT, dict]:
     ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
     config = GPTConfig(**ckpt["config"])
     model = MiniGPT(config)
     model.load_state_dict(ckpt["model"])
     model.eval()
+    return config, model, ckpt
 
+
+def write_gguf(ckpt_path: str | Path, out_path: str | Path, model_name: str = MODEL_NAME) -> Path:
+    """Write an F16 GGUF (arch=gpt2) from the training checkpoint."""
+    config, model, _ = load_checkpoint(ckpt_path)
     tokenizer = ByteTokenizer()
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
 
     writer = gguf.GGUFWriter(str(out), arch="gpt2")
-    writer.add_name("tiny-gpt")
+    writer.add_name(model_name)
     writer.add_file_type(gguf.LlamaFileType.MOSTLY_F16)
     writer.add_context_length(config.block_size)
     writer.add_embedding_length(config.n_embd)
@@ -95,45 +105,16 @@ def export_gguf(ckpt_path: str, out_path: str, out_dir: str) -> None:
     writer.write_tensors_to_file()
     writer.close()
     print(f"wrote {out} ({out.stat().st_size / 1024:.1f} KiB)")
-
-    # Bundle config + tokenizer + model card next to the GGUF for HF upload
-    pack = Path(out_dir)
-    pack.mkdir(parents=True, exist_ok=True)
-    tokenizer.save_pretrained(pack)
-    (pack / "config.json").write_text(
-        json.dumps(
-            {
-                "model_type": "gpt2",
-                "architectures": ["GPT2LMHeadModel"],
-                "vocab_size": config.vocab_size,
-                "n_ctx": config.block_size,
-                "n_positions": config.block_size,
-                "n_embd": config.n_embd,
-                "n_layer": config.n_layer,
-                "n_head": config.n_head,
-                "n_inner": 4 * config.n_embd,
-                "layer_norm_epsilon": 1e-5,
-                "activation_function": "gelu_new",
-                "bos_token_id": EOS_ID,
-                "eos_token_id": EOS_ID,
-                "tie_word_embeddings": True,
-            },
-            indent=2,
-        ),
-        encoding="utf-8",
-    )
-    card = Path("MODEL_CARD.md")
-    if card.exists():
-        shutil.copyfile(card, pack / "README.md")
+    return out
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--ckpt", default="checkpoint/tiny-gpt.pt")
-    p.add_argument("--out", default="export/tiny-gpt.gguf")
-    p.add_argument("--out-dir", default="export")
+    p.add_argument("--out", default=f"release/gguf/{MODEL_NAME}-f16.gguf")
+    p.add_argument("--name", default=MODEL_NAME, help="model name stored in GGUF metadata")
     args = p.parse_args()
-    export_gguf(args.ckpt, args.out, args.out_dir)
+    write_gguf(args.ckpt, args.out, args.name)
 
 
 if __name__ == "__main__":
