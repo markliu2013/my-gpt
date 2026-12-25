@@ -183,6 +183,7 @@ E:\Work\my-gpt
 04-char-gpt/     阶段二：字符级 GPT（Transformer）
 05-attention/    Attention 手算与注意力头分析
 06-kv-cache/     KV cache / 推理优化
+19-bigram-matrix/ V1 单字预测最小模型：7x7 矩阵 W=TinyModel（one_hot→Linear, bias=False, 49 参数），train.py 训练保存 tiny-model.pt，predict.py 独立加载预测
 ```
 
 ---

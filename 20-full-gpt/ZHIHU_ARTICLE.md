@@ -10,6 +10,7 @@
 - **训练**：60 行中文短对话语料，600 步，CPU 上不到 5 秒，loss 从 5.577 降到 0.102
 - **产物**：一份 `transformers` 能直接加载的 `model.safetensors`，两个 GGUF（F16 和 Q4_K_M），都能用 Ollama 跑起来
 - **发布**：已上传 Hugging Face Hub —— `markliu2013/moneynote-gpt`（只传推理文件，不传源码和语料）
+- **完整代码**：开源在 GitHub —— <https://github.com/markliu2013/my-gpt>
 
 它能做什么？举个例子：
 
@@ -274,7 +275,7 @@ ollama run moneynote-gpt "今天天气"    # 输出：很好。
 
 实测 7 个文件全部 `OK`，仓库地址：<https://huggingface.co/markliu2013/moneynote-gpt>。
 
-只传推理文件，不传源码、语料和 checkpoint。对教学项目来说，这是让仓库保持干净、也避免把内部命名（`tiny-gpt.pt`）暴露出去的好习惯。
+只传推理文件，不传源码、语料和 checkpoint（源码单独开源在 GitHub：<https://github.com/markliu2013/my-gpt>）。对教学项目来说，这是让仓库保持干净、也避免把内部命名（`tiny-gpt.pt`）暴露出去的好习惯。
 
 两个小教训：
 
@@ -315,6 +316,7 @@ ollama run moneynote-gpt "今天天气"    # 输出：很好。
 
 ## 14. 想复现的话
 
+- 代码仓库：<https://github.com/markliu2013/my-gpt>
 - 发布仓库：<https://huggingface.co/markliu2013/moneynote-gpt>
 - 本地项目目录（核心文件）：
   - `config.py` / `tokenizer.py` / `model.py` / `dataset.py`
