@@ -1,0 +1,20 @@
+# Ollama 加载我们的 GGUF
+# 用法（在项目根目录）：
+#   ollama create mini-gpt -f ollama\Modelfile
+#   ollama run mini-gpt
+
+FROM ../output/mini-gpt.gguf
+
+# 上下文窗口：必须 >= 训练时的 block_size
+PARAMETER num_ctx 64
+
+# 采样参数（生成太短时可以调大 temperature 观察变化）
+PARAMETER temperature 0.8
+PARAMETER top_k 20
+
+# 我们的语料里「答完必换行」，模型学会了这个模式，
+# 但从未见过真正的结束符，不换行截停它会一直自问自答下去。
+PARAMETER stop "\n"
+
+# 基座模型：原样使用提示词，没有对话模板
+TEMPLATE """{{ .Prompt }}"""

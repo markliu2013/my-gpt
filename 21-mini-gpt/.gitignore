@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# 训练产物与导出模型（可由脚本重新生成）
+checkpoint/*
+!checkpoint/.gitkeep
+output/*
+!output/.gitkeep
+
+# 第三方仓库（llama.cpp，按 README 自行 clone）
+third_party/

@@ -1,0 +1,7 @@
+FROM ./export/tiny-gpt.gguf
+
+TEMPLATE """{{ .Prompt }}"""
+
+PARAMETER temperature 0.8
+PARAMETER top_k 40
+PARAMETER num_ctx 64
