@@ -1,0 +1,7 @@
+FROM ./tiny-model.gguf
+
+PARAMETER num_ctx 8
+PARAMETER temperature 0
+PARAMETER num_predict 16
+
+TEMPLATE """{{ .Prompt }}"""

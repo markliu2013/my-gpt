@@ -126,7 +126,76 @@ step=900, loss=0.0044
    因为训练样本里「习」只出现在答案 `y`，从没出现在输入 `x`，`W` 的第 0 行（sorted 后「习」是 0 号）一次都没参与训练，梯度恒为 0，保持随机初始化的值。没固定随机种子，所以每次运行「习 -> ?」都可能不同。
 4. **`predict.py` 的循环 `for ch in vocab[:-1]` 跳过了最后一个字**。sorted 词表最后一个是「欢」，所以打印列表里没有 `欢 -> 机`；实际模型对「欢」的预测是正确的（概率 0.9961），把循环改成 `for ch in vocab:` 就能打印出来。
 
-## 7. V1 的局限
+## 7. 把 tiny-model.pt 变成 GGUF，在 Ollama 里跑起来
+
+`tiny-model.pt` 是 PyTorch 的训练检查点（`state_dict` + `vocab`），只有 PyTorch 能读。
+**GGUF** 是 llama.cpp 的推理格式：一个文件 = 元数据（架构、超参、词表）+ 张量（权重）。
+两者对权重的**命名和布局**不同，所以不能直接改名，需要「翻译」。
+
+### 两条路线
+
+| 路线 | 做法 | 适用 |
+|---|---|---|
+| ① 标准转换 | pt → HF 格式目录（`config.json` + `model.safetensors` + `tokenizer.json`）→ llama.cpp 官方 `convert_hf_to_gguf.py` → gguf | 有标准架构的大模型（本项目 `21-mini-gpt/` 就是这条） |
+| ② 直接手写 | 用 `gguf` 库的 `GGUFWriter`，按 llama.cpp 的张量命名直接写 | 结构简单、能手工对齐标准架构的模型（`20-full-gpt/` 和本目录） |
+
+本目录用路线 ②，文件是 `export_gguf.py`，产物 `tiny-model.gguf`（5.6 KB）。
+
+### 我们的 49 参数模型怎么映射成 GPT-2
+
+一个「只有一个矩阵 W」的模型，等价于**0 层的 GPT-2**：
+
+```text
+hidden = token_embd[x] = one_hot(x)
+logits = hidden @ output.weight.T = W[x]
+```
+
+| GPT-2 张量 | 我们写什么 | 说明 |
+|---|---|---|
+| `token_embd.weight` | 单位阵 $I_7$ | 查表 = one-hot |
+| `position_embd.weight` | 全 0 | 模型不看位置 |
+| `output_norm.weight / bias` | 1 / 0.1 | 见下面「坑 3」 |
+| `output.weight` | $W^T$ 的线性变换 | `nn.Linear` 的权重是 (out, in)，前向算 `one_hot @ W.T`，所以要转置 |
+| `blk.0.*`（11 个张量） | 全 0（norm 的 weight 为 1） | 见下面「坑 1」 |
+| 词表 | 7 个汉字的 **GPT-2 byte-level 写法** + 14 条 merges | 如「我」→ `æ\x88\x91` 的 3 个字符，并生成合并规则 |
+
+### 踩过的 3 个坑
+
+1. **0 层 GPT-2 会崩**。`block_count=0` 时 `ollama create` 里的 `llama-quantize` 直接退出（`0xc0000409`）。
+   改成 1 层「恒等 block」：attention 和 FFN 的输出权重全 0，残差分支贡献 0，`h = h + 0` 还是原样。
+2. **张量形状按 `nn.Linear` 的 (out, in) 写**。错误信息：
+   `tensor 'blk.0.attn_qkv.weight' has wrong shape; expected 7, 21, got 21, 7`。
+3. **llama.cpp 的 GPT-2 在输出前会做 LayerNorm**。hidden 从 one-hot 变成 $v_x = \text{LN}(e_x)$；
+   但 $\text{LN}(e_x)$ 每行零和，7 行只张成 6 维空间，**解不出满秩的 W**（最小二乘误差 2.73，argmax 全错）。
+   解法：把 `output_norm.bias` 设成 `0.1`，沿全 1 方向补回第 7 维，$V$ 满秩（条件数 ~10），
+   解 $V X = W$，令 `output.weight = X.T`。误差 2e-6，llama.cpp 的 logits 与 PyTorch 完全一致。
+
+### 运行命令（在 `19-bigram-matrix` 目录下）
+
+```cmd
+..\.venv\Scripts\python.exe export_gguf.py
+ollama create tiny-bigram -f Modelfile
+ollama run tiny-bigram "我"
+```
+
+### 实测输出
+
+```text
+我 -> 喜欢机器学习
+喜 -> 欢机器学习
+欢 -> 机器学习
+机 -> 器学习
+器 -> 学习
+学 -> 习
+习 -> 机器学习        （随机，top1 概率 0.169，与 PyTorch 的 0.1688 一致）
+我喜欢 -> 机器学习
+```
+
+生成到「习」就停：模型没有专门的结束符，`Modelfile` 里把 EOS 指向「习」(id 0)，
+刚好是一条句子的结尾；`temperature 0` + `num_predict 16` 让输出确定、够短。
+结果与 `predict.py` 完全一致 —— GGUF 只是换了种执行方式，权重还是那 49 个数。
+
+## 8. V1 的局限
 
 语料换成两句：
 
@@ -140,7 +209,7 @@ step=900, loss=0.0044
 
 所以下一步：**让神经网络同时看到前面多个字符，而不是只看当前一个字符** —— 这就是上下文建模，也是 GPT 的起点。
 
-## 8. 记住三件事
+## 9. 记住三件事
 
 1. GPT 本质上是在做下一个 Token 预测。
 2. 训练数据可以从普通文本自动构造（答案就在下一个位置）。
