@@ -1,3 +1,7 @@
+---
+license: mit
+---
+
 # 19-bigram-matrix — 只有一个矩阵 W 的语言模型（V1）
 
 > 今天只解决一个问题：**不用 GPT、不用 Attention、不用 Embedding，能不能训练一个模型预测下一个字？**
@@ -126,7 +130,7 @@ step=900, loss=0.0044
    因为训练样本里「习」只出现在答案 `y`，从没出现在输入 `x`，`W` 的第 0 行（sorted 后「习」是 0 号）一次都没参与训练，梯度恒为 0，保持随机初始化的值。没固定随机种子，所以每次运行「习 -> ?」都可能不同。
 4. **`predict.py` 的循环 `for ch in vocab[:-1]` 跳过了最后一个字**。sorted 词表最后一个是「欢」，所以打印列表里没有 `欢 -> 机`；实际模型对「欢」的预测是正确的（概率 0.9961），把循环改成 `for ch in vocab:` 就能打印出来。
 
-## 7. 把 tiny-model.pt 变成 GGUF，在 Ollama 里跑起来
+## 7. 把 tiny-model.pt 变成 GGUF，在 Ollama / LM Studio 里跑起来
 
 `tiny-model.pt` 是 PyTorch 的训练检查点（`state_dict` + `vocab`），只有 PyTorch 能读。
 **GGUF** 是 llama.cpp 的推理格式：一个文件 = 元数据（架构、超参、词表）+ 张量（权重）。
@@ -139,36 +143,43 @@ step=900, loss=0.0044
 | ① 标准转换 | pt → HF 格式目录（`config.json` + `model.safetensors` + `tokenizer.json`）→ llama.cpp 官方 `convert_hf_to_gguf.py` → gguf | 有标准架构的大模型（本项目 `21-mini-gpt/` 就是这条） |
 | ② 直接手写 | 用 `gguf` 库的 `GGUFWriter`，按 llama.cpp 的张量命名直接写 | 结构简单、能手工对齐标准架构的模型（`20-full-gpt/` 和本目录） |
 
-本目录用路线 ②，文件是 `export_gguf.py`，产物 `tiny-model.gguf`（5.6 KB）。
+本目录用路线 ②，文件是 `export_gguf.py`，产物 `tiny-model.gguf`（16.7 KB）。
 
 ### 我们的 49 参数模型怎么映射成 GPT-2
 
-一个「只有一个矩阵 W」的模型，等价于**0 层的 GPT-2**：
+一个「只有一个矩阵 W」的模型，等价于**0 层的 GPT-2**（导出时补 1 层全 0 的恒等 block）：
 
 ```text
-hidden = token_embd[x] = one_hot(x)
+hidden = token_embd[x] = padded one-hot(x)   # 7 维真实 one-hot + 9 维 0 填充 = 16 维
 logits = hidden @ output.weight.T = W[x]
 ```
 
 | GPT-2 张量 | 我们写什么 | 说明 |
 |---|---|---|
-| `token_embd.weight` | 单位阵 $I_7$ | 查表 = one-hot |
-| `position_embd.weight` | 全 0 | 模型不看位置 |
+| `token_embd.weight` | $E_{7\times16}$：前 7 列是单位阵，后 9 列全 0 | 查表 = 16 维 padded one-hot |
+| `position_embd.weight` | 全 0（8x16） | 模型不看位置 |
 | `output_norm.weight / bias` | 1 / 0.1 | 见下面「坑 3」 |
-| `output.weight` | $W^T$ 的线性变换 | `nn.Linear` 的权重是 (out, in)，前向算 `one_hot @ W.T`，所以要转置 |
+| `output.weight` | $X^T$，$X$ 解 $VX=W$，形状 (7,16) | `nn.Linear` 的权重是 (out, in)，前向算 `one_hot @ W.T`，所以要转置 |
 | `blk.0.*`（11 个张量） | 全 0（norm 的 weight 为 1） | 见下面「坑 1」 |
 | 词表 | 7 个汉字的 **GPT-2 byte-level 写法** + 14 条 merges | 如「我」→ `æ\x88\x91` 的 3 个字符，并生成合并规则 |
 
-### 踩过的 3 个坑
+### 踩过的 4 个坑
 
 1. **0 层 GPT-2 会崩**。`block_count=0` 时 `ollama create` 里的 `llama-quantize` 直接退出（`0xc0000409`）。
    改成 1 层「恒等 block」：attention 和 FFN 的输出权重全 0，残差分支贡献 0，`h = h + 0` 还是原样。
 2. **张量形状按 `nn.Linear` 的 (out, in) 写**。错误信息：
    `tensor 'blk.0.attn_qkv.weight' has wrong shape; expected 7, 21, got 21, 7`。
-3. **llama.cpp 的 GPT-2 在输出前会做 LayerNorm**。hidden 从 one-hot 变成 $v_x = \text{LN}(e_x)$；
-   但 $\text{LN}(e_x)$ 每行零和，7 行只张成 6 维空间，**解不出满秩的 W**（最小二乘误差 2.73，argmax 全错）。
-   解法：把 `output_norm.bias` 设成 `0.1`，沿全 1 方向补回第 7 维，$V$ 满秩（条件数 ~10），
-   解 $V X = W$，令 `output.weight = X.T`。误差 2e-6，llama.cpp 的 logits 与 PyTorch 完全一致。
+3. **llama.cpp 的 GPT-2 在输出前会做 LayerNorm**。hidden 从 padded one-hot 变成 $v_x = \text{LN}(e_x)$，
+   要解 $VX=W$ 并令 `output.weight = X.T`，logits 才与 PyTorch 一致。
+   最早 n_embd=7 时 $V$ 只有 6 维秩，解不出满秩的 W（最小二乘误差 2.73，argmax 全错），
+   当时靠 `output_norm.bias = 0.1` 补回第 7 维；现在扩到 16 维后，多出来的 0 填充本身就是额外方向，
+   $V$ 16 列满秩 7，`beta=0.1` 保留，误差 2e-6。
+4. **n_embd 太小/不对齐，LM Studio 起不来**。报错 `exitCode=3221226505`（0xC0000409），
+   日志里真正的错误是：
+   `GGML_ASSERT(q->nb[1] % 16 == 0 && q->nb[2] % 16 == 0 && q->nb[3] % 16 == 0) failed`。
+   原因：F32 每行字节数 = `n_embd * 4`，7 维时是 28 字节，不是 16 的倍数；LM Studio 的 llama.cpp（2.89/2.90）会断言退出，
+   而 Ollama 自带的版本不检查。解法：把 `N_EMBD` 设为 16，查表/输出矩阵补 0 填充到 16 维（多出来的维度对结果无影响）。
+   实测 LM Studio 的 llama-server 2.89.0（avx2）和 2.90.0（vulkan）都能加载并输出 `我 -> 喜欢机器学习`。
 
 ### 运行命令（在 `19-bigram-matrix` 目录下）
 
@@ -176,6 +187,13 @@ logits = hidden @ output.weight.T = W[x]
 ..\.venv\Scripts\python.exe export_gguf.py
 ollama create tiny-bigram -f Modelfile
 ollama run tiny-bigram "我"
+```
+
+LM Studio：把 `tiny-model.gguf` 放到 LM Studio 的 models 目录（例如 `~\.lmstudio\models\markliu2013\my-gpt\`），
+在界面里加载即可；命令行等价验证：
+
+```cmd
+"%USERPROFILE%\.lmstudio\extensions\backends\llama.cpp-win-x86_64-avx2-2.89.0\llama-server.exe" -m tiny-model.gguf --port 18099 -c 8 --no-webui
 ```
 
 ### 实测输出
@@ -214,3 +232,18 @@ ollama run tiny-bigram "我"
 1. GPT 本质上是在做下一个 Token 预测。
 2. 训练数据可以从普通文本自动构造（答案就在下一个位置）。
 3. 模型通过降低交叉熵 Loss，不断调整自己的参数。
+
+## 10. 上传到 Hugging Face
+
+仓库：<https://huggingface.co/markliu2013/my-gpt>（文件直接放仓库根目录，不建子目录）
+
+```cmd
+..\.venv\Scripts\python.exe upload_hf.py --dry-run   # 只检查，不上传
+..\.venv\Scripts\python.exe upload_hf.py             # 上传
+```
+
+- 只上传 2 个文件：`README.md`（模型卡，开头带 `license: mit`）、`tiny-model.gguf`（Ollama 可直接运行）。`tiny-model.pt` 和训练/导出脚本都留在本地，不上传。
+- 登录：这台电脑已用 `..\.venv\Scripts\hf.exe auth login` 登录过（token 在 `~/.cache/huggingface/token`）；也可以 `set HF_TOKEN=hf_xxx`。
+- 仓库不存在会自动创建（`create_repo(exist_ok=True)`）；每个文件一次 commit，失败重跑即可续传；最后用 `list_repo_files` 校验远端 2 个文件都在。
+
+查看：<https://huggingface.co/markliu2013/my-gpt/tree/main>
