@@ -1,39 +1,30 @@
 r"""
 第一步：多分类逻辑回归（Softmax Regression）识别 MNIST 手写数字。
 
+数据读取和切分在 common.py（load_train_data / split_train_val），本文件只保留模型和训练。
+
 输入：28×28 图片展平成 784 维向量（像素值归一化到 0~1）
 模型：只有一层 nn.Linear(784, 10)，没有隐藏层
 输出：10 个类别的得分，经 CrossEntropyLoss 内部的 Softmax 变成概率
 """
 
-from pathlib import Path
-
-import pandas as pd
 import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
+from common import load_train_data, split_train_val
+
 # 固定随机种子，保证每次运行结果可复现
 torch.manual_seed(42)
 
-# 数据路径：项目根目录下的 data/train.csv（42,000 行：label + 784 个像素）
-DATA_PATH = Path(__file__).resolve().parent / "data" / "train.csv"
-
-# 1. 读取数据并归一化
-
-df = pd.read_csv(DATA_PATH)
-labels = df.iloc[:, 0].values.astype("int64")
-pixels = df.iloc[:, 1:].values.astype("float32") / 255.0  # 归一化到 0~1
-
-X = torch.from_numpy(pixels)
-y = torch.from_numpy(labels)
+# 1. 读取数据并归一化（见 common.py）
+X, y = load_train_data()
 
 print(f"数据形状: X = {tuple(X.shape)}, y = {tuple(y.shape)}")
 print(f"标签取值: {y.unique().tolist()}")
 
 # 没有单独的 test.csv，就从 42,000 条里划出 36,000 训练 + 6,000 验证
-train_X, train_y = X[:36000], y[:36000]
-test_X, test_y = X[36000:], y[36000:]
+train_X, train_y, test_X, test_y = split_train_val(X, y)
 
 train_loader = DataLoader(TensorDataset(train_X, train_y), batch_size=64, shuffle=True)
 test_loader = DataLoader(TensorDataset(test_X, test_y), batch_size=64)

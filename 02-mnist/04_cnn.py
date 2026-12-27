@@ -7,33 +7,28 @@ r"""
    （环境没有 torchvision，用 F.affine_grid + F.grid_sample 纯 torch 实现）
 3. 用全部 42,000 条 data/train.csv 训练，预测 data/test.csv，
    生成 outputs/submission_cnn.csv（列名 ImageId,Label，28000 行）
+   数据读取和提交文件的读写在 common.py。
 
 预期 Kaggle 准确率约 99.2%~99.5%（逻辑回归是 92.28%）。
 """
 
 import math
-from pathlib import Path
 
-import pandas as pd
 import torch
 import torch.nn.functional as F
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
+from common import load_test_data, load_train_data, predict, save_submission
+
 torch.manual_seed(42)
 
-ROOT = Path(__file__).resolve().parent
-TRAIN_PATH = ROOT / "data" / "train.csv"
-TEST_PATH = ROOT / "data" / "test.csv"
-OUTPUT_PATH = ROOT / "outputs" / "submission_cnn.csv"
+# 1. 读数据（见 common.py），并 reshape 成卷积需要的 2D 形状 (N, 1, 28, 28)
+X_train, y_train = load_train_data()
+X_test = load_test_data()
 
-# 1. 读数据，像素归一化到 0~1，并保留 2D 形状 (N, 1, 28, 28) 给卷积用
-train_df = pd.read_csv(TRAIN_PATH)
-test_df = pd.read_csv(TEST_PATH)
-
-X_train = torch.from_numpy((train_df.iloc[:, 1:].values / 255.0).astype("float32")).view(-1, 1, 28, 28)
-y_train = torch.from_numpy(train_df.iloc[:, 0].values.astype("int64"))
-X_test = torch.from_numpy((test_df.values / 255.0).astype("float32")).view(-1, 1, 28, 28)
+X_train = X_train.view(-1, 1, 28, 28)
+X_test = X_test.view(-1, 1, 28, 28)
 
 print(f"训练集: {tuple(X_train.shape)}, 测试集: {tuple(X_test.shape)}")
 
@@ -127,27 +122,6 @@ with torch.no_grad():
 
 print(f"训练集准确率（无增强）: {correct / len(y_train) * 100:.2f}%")
 
-# 7. 预测测试集（分批前向，避免一次性占满内存）
-test_loader = DataLoader(TensorDataset(X_test), batch_size=256)
-all_predictions = []
-
-with torch.no_grad():
-    for (images,) in test_loader:
-        all_predictions.append(model(images).argmax(dim=1))
-
-predictions = torch.cat(all_predictions)
-
-# 8. 写出 Kaggle 提交文件：ImageId 从 1 开始
-submission = pd.DataFrame({
-    "ImageId": range(1, len(predictions) + 1),
-    "Label": predictions.numpy(),
-})
-
-OUTPUT_PATH.parent.mkdir(exist_ok=True)
-submission.to_csv(OUTPUT_PATH, index=False)
-
-print(f"已写入: {OUTPUT_PATH}")
-print(f"行数: {len(submission)}")
-print(submission.head())
-print("预测分布:")
-print(submission["Label"].value_counts().sort_index().to_dict())
+# 7. 预测测试集并写出 Kaggle 提交文件（见 common.py）
+predictions = predict(model, X_test)
+save_submission(predictions, "submission_cnn.csv")

@@ -5,6 +5,8 @@ r"""
 1. 重训 01 里的逻辑回归（同样的 seed=42，验证准确率应仍是 92.28%）
 2. 用 Softmax 概率找出预测错误的样本，画前 12 张到 outputs/misclassified.png
 3. 打印混淆矩阵和错例置信度，判断是"题难"还是"模型弱"
+
+数据读取和切分在 common.py（load_train_data / split_train_val）。
 """
 
 from pathlib import Path
@@ -17,21 +19,16 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
+from common import load_train_data, split_train_val
+
 torch.manual_seed(42)
 
 ROOT = Path(__file__).resolve().parent
-DATA_PATH = ROOT / "data" / "train.csv"
 OUT_IMG = ROOT / "outputs" / "misclassified.png"
 
-# 1. 读数据，划分和归一化与 01 完全一致
-df = pd.read_csv(DATA_PATH)
-labels = df.iloc[:, 0].values.astype("int64")
-pixels = df.iloc[:, 1:].values.astype("float32") / 255.0
-
-X = torch.from_numpy(pixels)
-y = torch.from_numpy(labels)
-train_X, train_y = X[:36000], y[:36000]
-test_X, test_y = X[36000:], y[36000:]
+# 1. 读数据，划分和归一化与 01 完全一致（见 common.py）
+X, y = load_train_data()
+train_X, train_y, test_X, test_y = split_train_val(X, y)
 
 train_loader = DataLoader(TensorDataset(train_X, train_y), batch_size=64, shuffle=True)
 
